@@ -1,0 +1,11 @@
+data/
+.venv/
+server/.env
+__pycache__/
+*.pyc
+reference/
+app/node_modules/
+app/dist/
+.playwright-cli/
+downloaded-image.png
+.workbuddy/

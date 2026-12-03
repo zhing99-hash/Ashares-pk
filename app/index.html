@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>金融星球 JRXQ — A股太空战场（原型）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="stage">
+    <!-- Phaser canvas：星空视差底 -->
+    <div id="game-host"></div>
+    <!-- M2 大盘映射：画面基调光晕（红左 / 绿右），不透明度随档位变化 -->
+    <div class="mood-tint tint-red" id="tint-red"></div>
+    <div class="mood-tint tint-green" id="tint-green"></div>
+
+    <div id="overlay">
+      <!-- 顶部：标识 + 总成交额（对比上一交易日） + 页面切换 + 证监会公告跑马灯 -->
+      <header class="topbar">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="9" opacity="0.45"/>
+            <path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21" stroke-linecap="round"/>
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">金融星球</span>
+            <span class="brand-sub">JRXQ · A股太空战场</span>
+          </div>
+        </div>
+        <div class="total-amount" id="total-amount"></div>
+        <nav class="view-tabs">
+          <button class="vtab active" id="tab-battle" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l4 6-4 14-4-14 4-6z"/><path d="M8 8h8" opacity="0.6"/></svg>战场
+          </button>
+          <button class="vtab" id="tab-data" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M7 20V10M12 20V4M17 20v-7" stroke-linecap="round"/></svg>数据总览
+          </button>
+        </nav>
+        <div class="data-status mock" id="data-status" title="数据来源状态">
+          <span class="ds-dot"></span>
+          <span class="ds-text">连接数据服务中</span>
+        </div>
+      </header>
+      <div class="csrc-marquee">
+        <span class="marquee-tag">证监会动态</span>
+        <div class="marquee-track" id="csrc-track"></div>
+      </div>
+
+      <!-- 中段：四层集团区（沪市/深市/创业板/科创板 居中标题分隔，六边形板块结点可多行）
+           左：红方琦牛图标 · 右：绿方熊罴图标 · 线条连接全部板块并发送交易量光线（模拟） -->
+      <section class="tree-region" id="tree-region">
+        <svg class="tree-links" id="tree-links"></svg>
+        <!-- M4 兵种层：驱逐舰（涨停进攻/炸板拦截）· 航母（超大单净额）· 歼击机（小单净额）；从阵营图标驶向板块结点并停驻 -->
+        <svg class="tree-units" id="tree-units" aria-hidden="true"></svg>
+        <div class="unit-legend" title="兵种口径：驱逐舰 = 涨停板进攻方（红）/ 炸板池拦截（绿），盘中实时；航母 = 超大单（单笔≥100万）净额；歼击机 = 小单（单笔<5万）净额。航母与歼击机收盘后由 Tushare 资金流校正出现。净流入=红方（进攻），净流出=绿方。">
+          <i class="ul-ico ul-dd"></i>驱逐舰 涨停进攻
+          <i class="ul-ico ul-cv"></i>航母 超大单
+          <i class="ul-ico ul-ft"></i>歼击机 小单
+          <span class="ul-dim">航母/机群收盘后出现</span>
+        </div>
+        <div class="faction-icon fi-red" id="fi-red">
+          <div class="fi-glow">
+          <svg viewBox="0 0 64 64" fill="currentColor" aria-label="红方 琦牛">
+            <path class="fi-horn" d="M21 27 C12 25 5 18 6 6 C13 9 19 14 23 21 Z" opacity="0.85"/>
+            <path class="fi-horn" d="M43 27 C52 25 59 18 58 6 C51 9 45 14 41 21 Z" opacity="0.85"/>
+            <path d="M22 29 L13 34 L22 38 Z"/><path d="M42 29 L51 34 L42 38 Z"/>
+            <path d="M22 25 C19 34 20 44 25 52 C28 57 36 57 39 52 C44 44 45 34 42 25 C36 21 28 21 22 25 Z"/>
+            <circle cx="26.5" cy="34" r="2" fill="#05070f"/><circle cx="37.5" cy="34" r="2" fill="#05070f"/>
+            <circle cx="28.5" cy="48" r="1.5" fill="#05070f"/><circle cx="35.5" cy="48" r="1.5" fill="#05070f"/>
+          </svg>
+          </div>
+          <span class="fi-label">红方 · 琦牛</span>
+          <span class="fi-state"></span>
+        </div>
+        <div class="faction-icon fi-green" id="fi-green">
+          <div class="fi-glow">
+          <svg viewBox="0 0 64 64" fill="currentColor" aria-label="绿方 熊罴">
+            <circle cx="19" cy="17" r="7"/><circle cx="45" cy="17" r="7"/>
+            <circle cx="19" cy="17" r="3" fill="#05070f" opacity="0.6"/><circle cx="45" cy="17" r="3" fill="#05070f" opacity="0.6"/>
+            <path d="M11 31 C11 18 20 10 32 10 C44 10 53 18 53 31 C53 45 45 57 32 57 C19 57 11 45 11 31 Z"/>
+            <ellipse cx="32" cy="45" rx="11" ry="8" fill="#05070f" opacity="0.3"/>
+            <ellipse cx="32" cy="41.5" rx="3.6" ry="2.8" fill="#05070f"/>
+            <circle cx="23" cy="31" r="2.2" fill="#05070f"/><circle cx="41" cy="31" r="2.2" fill="#05070f"/>
+            <path d="M32 44 v4 M27 50 Q32 53 37 50" stroke="#05070f" stroke-width="1.4" fill="none"/>
+          </svg>
+          </div>
+          <span class="fi-label">绿方 · 熊罴</span>
+          <span class="fi-state"></span>
+        </div>
+        <div class="tree-layers" id="tree-layers"></div>
+      </section>
+
+      <!-- 底部：地球地平线弧（大气辉光 + 城市灯光）+ 蓝方雪鸽中转站 + 两条资金光带 + 红绿阵营快讯 -->
+      <div class="earth-region">
+        <div class="faction-ticker faction-red" id="ticker-red"></div>
+        <div class="faction-ticker faction-green" id="ticker-green"></div>
+        <!-- 自选股监视条（需求 8）：中转站上方，每只一格：名称/涨跌幅 · 现价/异动 · 攻防线（红=多方推进，绿=空方） -->
+        <div class="watch-strip" id="watch-strip" aria-label="自选监视">
+          <div class="ws-tag" id="ws-tag" title="自选股监视：涨停 / 跌停 / 放量（预估全天成交额 ≥ 近 5 日均额 ×2）/ 大幅震荡（振幅 ≥ 主板 5% · 创科 9% · ST 2.5%）。添加/移出请在“数据总览 → 自选监控”里操作">自选<br>监视<span class="ws-badge" id="ws-badge">0</span></div>
+          <div class="ws-body" id="ws-body"></div>
+        </div>
+        <svg class="earth-arc" viewBox="0 0 1440 368" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="earthBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0d1f42"/>
+              <stop offset="0.45" stop-color="#081428"/>
+              <stop offset="1" stop-color="#04070f"/>
+            </linearGradient>
+            <filter id="blurLg"><feGaussianBlur stdDeviation="10"/></filter>
+            <filter id="blurSm"><feGaussianBlur stdDeviation="3"/></filter>
+          </defs>
+          <!-- 地球本体（弧线以下）；弧顶在 y=224 -->
+          <path d="M-40,368 Q720,80 1520,368 L1520,384 L-40,384 Z" fill="url(#earthBody)"/>
+          <!-- 大气辉光：宽晕 + 中晕 + 亮芯 -->
+          <path d="M-40,368 Q720,80 1520,368" fill="none" stroke="#58e6ff" stroke-width="26" stroke-opacity="0.16" filter="url(#blurLg)"/>
+          <path d="M-40,368 Q720,80 1520,368" fill="none" stroke="#a8ecff" stroke-width="9" stroke-opacity="0.3" filter="url(#blurSm)"/>
+          <path d="M-40,368 Q720,80 1520,368" fill="none" stroke="#eaffff" stroke-width="2" stroke-opacity="0.85"/>
+        </svg>
+        <div class="city-lights" id="city-lights"></div>
+
+        <!-- 资金光带（需求 3.1）：蓝→红 = 资金流入涨方（暖色，向左）· 绿→蓝 = 资金从跌方撤出观望（冷色，向右汇入中转站）
+             粗细 = 资金净额（强度 0~1），流速 = 强度；方向与数值由 overlay.renderFund 写入 -->
+        <svg class="fund-bands" viewBox="0 0 1440 368" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="fbWarm" gradientUnits="userSpaceOnUse" x1="688" y1="0" x2="-20" y2="0">
+              <stop offset="0" stop-color="#8cc4ff"/><stop offset="0.5" stop-color="#ffc94d"/><stop offset="1" stop-color="#ff5a66"/>
+            </linearGradient>
+            <linearGradient id="fbCold" gradientUnits="userSpaceOnUse" x1="1460" y1="0" x2="752" y2="0">
+              <stop offset="0" stop-color="#00e676"/><stop offset="0.55" stop-color="#58e6ff"/><stop offset="1" stop-color="#8cc4ff"/>
+            </linearGradient>
+            <filter id="fbGlow" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+          </defs>
+          <path id="fb-red-track" class="fb-track" d="M688,128 C560,78 300,48 -20,62"/>
+          <path id="fb-red-glow" class="fb-glow" d="M688,128 C560,78 300,48 -20,62" stroke="url(#fbWarm)"/>
+          <path id="fb-red-flow" class="fb-flow" d="M688,128 C560,78 300,48 -20,62" stroke="url(#fbWarm)"/>
+          <path id="fb-red-spark" class="fb-spark" d="M688,128 C560,78 300,48 -20,62" stroke="url(#fbWarm)"/>
+          <circle class="fb-dot fb-red" fill="#ffd27a"><animateMotion repeatCount="indefinite" begin="0s" path="M688,128 C560,78 300,48 -20,62"/></circle>
+          <circle class="fb-dot fb-red" fill="#ffd27a"><animateMotion repeatCount="indefinite" begin="-2s" path="M688,128 C560,78 300,48 -20,62"/></circle>
+          <circle class="fb-dot fb-red" fill="#ffd27a"><animateMotion repeatCount="indefinite" begin="-4s" path="M688,128 C560,78 300,48 -20,62"/></circle>
+
+          <path id="fb-green-track" class="fb-track" d="M1460,62 C1180,48 880,78 752,128"/>
+          <path id="fb-green-glow" class="fb-glow" d="M1460,62 C1180,48 880,78 752,128" stroke="url(#fbCold)"/>
+          <path id="fb-green-flow" class="fb-flow" d="M1460,62 C1180,48 880,78 752,128" stroke="url(#fbCold)"/>
+          <path id="fb-green-spark" class="fb-spark" d="M1460,62 C1180,48 880,78 752,128" stroke="url(#fbCold)"/>
+          <circle class="fb-dot fb-green" fill="#a9ffcf"><animateMotion repeatCount="indefinite" begin="0s" path="M1460,62 C1180,48 880,78 752,128"/></circle>
+          <circle class="fb-dot fb-green" fill="#a9ffcf"><animateMotion repeatCount="indefinite" begin="-2s" path="M1460,62 C1180,48 880,78 752,128"/></circle>
+          <circle class="fb-dot fb-green" fill="#a9ffcf"><animateMotion repeatCount="indefinite" begin="-4s" path="M1460,62 C1180,48 880,78 752,128"/></circle>
+        </svg>
+
+        <!-- 蓝方雪鸽中转站：悬浮于地平线弧顶，身带"资金储备量"刻度条（观望资金池） -->
+        <div class="blue-station" id="blue-station">
+          <div class="bs-planet"><span class="bs-ring"></span>
+            <svg class="bs-dove" viewBox="0 0 64 64" aria-label="蓝方 雪鸽">
+              <path class="bs-tail" d="M20 42 L5 55 L16 49 L11 57 L23 50 Z"/>
+              <path class="bs-wing" d="M37 27 C35 17 27 8 11 4 C16 12 18 20 22 27 C27 32 33 31 37 27 Z"/>
+              <path class="bs-body" d="M44 22 C48 21.5 51.5 23.5 54 26.5 L48 28 C47.5 33.5 44 39 38 43.5 C32.5 47.5 25 50 17.5 51 L10 53 L15 48.5 L20 45.5 C26 42.5 31 36 34 30 C36 26 40 22.5 44 22 Z"/>
+              <path class="bs-beak" d="M50 23.5 L55.5 26.5 L49.5 27.5 Z"/>
+              <circle class="bs-eye" cx="45.5" cy="24.8" r="1.3"/>
+            </svg>
+          </div>
+          <div class="bs-label">蓝方 · 雪鸽</div>
+          <div class="bs-gauge" id="bs-gauge">
+            <span class="bs-gauge-label">观望储备</span>
+            <div class="bs-segs" id="bs-segs"></div>
+            <span class="bs-gauge-val" id="bs-gauge-val">—</span>
+          </div>
+          <div class="bs-state" id="bs-state">资金数据接入中</div>
+        </div>
+
+        <!-- 最底部：分时成交柱状图 + 时间刻度 -->
+        <div class="trade-chart">
+          <div class="tc-head">
+            <span class="tc-title">分时成交</span>
+            <span class="tc-note" id="tc-note">上证指数 5分钟成交额 · 仅供监控参考不构成投资建议</span>
+          </div>
+          <div class="tc-bars" id="tc-bars"></div>
+        </div>
+        <div class="time-axis" id="time-axis"></div>
+      </div>
+
+      <!-- 数据总览独立页（涨幅榜 / 跌幅榜 / 连板统计 / 自选监控） -->
+      <div id="data-page"></div>
+
+      <!-- M5 三级钻取详情层：集团详情 → 板块详情 → 个股详情（面包屑逐级返回，全屏覆盖战场） -->
+      <div id="drill" class="drill" aria-hidden="true">
+        <div class="drill-crumb" id="drill-crumb"></div>
+        <div class="drill-body" id="drill-body"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
