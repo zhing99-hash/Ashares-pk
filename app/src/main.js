@@ -34,19 +34,24 @@ Object.defineProperty(window, '__jrxq', { value: { apply: applySnapshot, normali
 
 window.addEventListener('beforeunload', () => game.destroy(true));
 
-// 仅在正式接收端通过验收、本站落实隐私选择后，才可在获准的发布中开启。
+// 仅在正式首页获得许可后加载统计脚本，与行情轮询和场景渲染无关。
 ;(function io011PageView() {
-  const enabled = false;
+  const enabled = true;
   const projectId = 'ashares-pk';
   const origin = 'https://agu.io011.com';
   const page = '/';
+  const preference = 'ashares-pk:visits';
   if (!enabled || typeof window === 'undefined' || window.top !== window) return;
 
-  function start() {
+  function eligible() {
+    return location.origin === origin && [page, page + 'index.html'].includes(location.pathname)
+      && !navigator.globalPrivacyControl && navigator.doNotTrack !== '1';
+  }
+
+  let choice;
+  function trackOnce() {
     try {
-      if (location.origin !== origin || ![page, page + 'index.html'].includes(location.pathname)) return;
-      if (!page.startsWith('/') || !page.endsWith('/') || /[?#]/.test(page)) return;
-      if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+      if (choice !== 'allow' || !eligible()) return;
       if (window.Io011Tracker || document.querySelector('script[data-project][src*="tracker.js"]')) return;
 
       const tag = document.createElement('script');
@@ -61,6 +66,7 @@ window.addEventListener('beforeunload', () => game.destroy(true));
       tag.onload = function () {
         tag.onload = null;
         try {
+          if (choice !== 'allow' || !eligible()) return;
           const api = window.Io011Tracker;
           if (api?.projectId !== projectId || api.base !== 'https://io011.com') return;
           void api.track({ path: page, referrer: '' }).catch(() => {});
@@ -68,6 +74,38 @@ window.addEventListener('beforeunload', () => game.destroy(true));
       };
       document.head.appendChild(tag);
     } catch { /* 不重试，不阻塞业务 */ }
+  }
+
+  function start() {
+    if (!eligible()) return;
+    const settings = document.getElementById('visit-settings');
+    if (!settings?.hidden) return;
+    const deny = document.getElementById('visit-deny');
+    const allow = document.getElementById('visit-allow');
+    const summary = settings.querySelector('summary');
+
+    function display(value) {
+      choice = value;
+      settings.open = value !== 'allow' && value !== 'deny';
+      summary.textContent = settings.open ? '访问统计' : value === 'allow' ? '访问统计 · 已允许' : '访问统计 · 已拒绝';
+      deny.textContent = value === 'allow' ? '撤回许可' : '拒绝';
+    }
+    function choose(value) {
+      display(value);
+      try { localStorage.setItem(preference, value); } catch { /* 本页仍遵循选择 */ }
+      summary.focus();
+      if (value === 'allow') trackOnce();
+    }
+
+    try { choice = localStorage.getItem(preference); } catch { /* 未知时先询问 */ }
+    display(choice);
+    deny.addEventListener('click', () => choose('deny'));
+    allow.addEventListener('click', () => choose('allow'));
+    window.addEventListener('storage', (event) => {
+      if (event.key === preference || event.key === null) display(event.newValue);
+    });
+    settings.hidden = false;
+    if (choice === 'allow') trackOnce();
   }
 
   if (document.readyState === 'complete') start();
