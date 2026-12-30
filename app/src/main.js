@@ -33,3 +33,43 @@ startPolling({
 Object.defineProperty(window, '__jrxq', { value: { apply: applySnapshot, normalizeApi }, enumerable: false });
 
 window.addEventListener('beforeunload', () => game.destroy(true));
+
+// 仅在正式接收端通过验收、本站落实隐私选择后，才可在获准的发布中开启。
+;(function io011PageView() {
+  const enabled = false;
+  const projectId = 'ashares-pk';
+  const origin = 'https://agu.io011.com';
+  const page = '/';
+  if (!enabled || typeof window === 'undefined' || window.top !== window) return;
+
+  function start() {
+    try {
+      if (location.origin !== origin || ![page, page + 'index.html'].includes(location.pathname)) return;
+      if (!page.startsWith('/') || !page.endsWith('/') || /[?#]/.test(page)) return;
+      if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+      if (window.Io011Tracker || document.querySelector('script[data-project][src*="tracker.js"]')) return;
+
+      const tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://io011.com/tracker.js';
+      tag.crossOrigin = 'anonymous';
+      tag.integrity = 'sha384-JD65KGX9xsGpGHbiecfSEqEH9e5j6bf6Qzco0KVfA7KP2qtAlFIZf150Sjq5Tz6F';
+      tag.referrerPolicy = 'no-referrer';
+      tag.dataset.project = projectId;
+      tag.dataset.auto = 'off';
+      tag.dataset.path = page;
+      tag.onload = function () {
+        tag.onload = null;
+        try {
+          const api = window.Io011Tracker;
+          if (api?.projectId !== projectId || api.base !== 'https://io011.com') return;
+          void api.track({ path: page, referrer: '' }).catch(() => {});
+        } catch { /* 统计失败不影响页面 */ }
+      };
+      document.head.appendChild(tag);
+    } catch { /* 不重试，不阻塞业务 */ }
+  }
+
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
+})();
